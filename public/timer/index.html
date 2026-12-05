@@ -27,6 +27,31 @@
         </div>
         <div id="status" class="status"></div>
       </div>
+      <div class="panel">
+        <h2 class="panel-title">稼働状況</h2>
+        <table class="ip-result-table">
+          <tbody>
+            <tr>
+              <th>定時までの残り時間</th>
+              <td id="remaining-today">-</td>
+            </tr>
+            <tr>
+              <th>今週の残り稼働時間</th>
+              <td id="remaining-week">-</td>
+            </tr>
+            <tr>
+              <th>今月の残り稼働時間</th>
+              <td id="remaining-month">-</td>
+            </tr>
+            <tr>
+              <th>今年の残り稼働時間</th>
+              <td id="remaining-year">-</td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="advice-box">定時は9:00〜18:00、稼働日は月〜金として計算しています（祝日は考慮していません）。</div>
+      </div>
+      </div>
     </main>
     <script src="/sidebar.js"></script>
     <script src="/timer/timer.js"></script>

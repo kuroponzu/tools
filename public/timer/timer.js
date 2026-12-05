@@ -12,6 +12,25 @@ let intervalId = null;
 let alarmIntervalId = null;
 let audioCtx = null;
 
+const STORAGE_KEY = "work-timer-state";
+
+function saveTimerState(state) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+function loadTimerState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function clearTimerState() {
+  localStorage.removeItem(STORAGE_KEY);
+}
+
 function formatTime(totalSeconds) {
   const clamped = Math.max(0, Math.ceil(totalSeconds));
   const m = Math.floor(clamped / 60);
@@ -120,6 +139,7 @@ function tick() {
     setControlsState("alarming");
     endTime = null;
     remainingMs = null;
+    saveTimerState({ status: "alarming" });
     return;
   }
   display.textContent = formatTime(remaining);
@@ -148,6 +168,7 @@ function start() {
   intervalId = setInterval(tick, 250);
   tick();
   setControlsState("running");
+  saveTimerState({ status: "running", endTime });
 }
 
 function pause() {
@@ -162,6 +183,7 @@ function pause() {
   statusEl.textContent = "一時停止中";
   document.title = "一時停止中 | 作業タイマー";
   setControlsState("paused");
+  saveTimerState({ status: "paused", remainingMs });
 }
 
 function reset() {
@@ -177,6 +199,7 @@ function reset() {
   document.title = "作業タイマー | Dev Tools";
   updateDisplayFromMinutesInput();
   setControlsState("idle");
+  clearTimerState();
 }
 
 startBtn.addEventListener("click", start);
@@ -190,5 +213,153 @@ presetButtons.forEach((btn) => {
   });
 });
 
-updateDisplayFromMinutesInput();
-setControlsState("idle");
+function restoreTimerState() {
+  const saved = loadTimerState();
+
+  if (saved?.status === "running") {
+    const remaining = saved.endTime - Date.now();
+    if (remaining > 0) {
+      endTime = saved.endTime;
+      intervalId = setInterval(tick, 250);
+      tick();
+      setControlsState("running");
+      return;
+    }
+    // ページを離れている間に終了していた場合はアラーム状態から再開する
+    display.textContent = "00:00";
+    display.classList.add("alarm");
+    statusEl.textContent = "時間になりました（停止を押すまで鳴り続けます）";
+    document.title = "⏰ 終了！ | 作業タイマー";
+    setControlsState("alarming");
+    ensureAudioContext();
+    playAlarm();
+    notify();
+    saveTimerState({ status: "alarming" });
+    return;
+  }
+
+  if (saved?.status === "paused") {
+    remainingMs = saved.remainingMs;
+    display.textContent = formatTime(remainingMs / 1000);
+    statusEl.textContent = "一時停止中";
+    setControlsState("paused");
+    return;
+  }
+
+  if (saved?.status === "alarming") {
+    display.textContent = "00:00";
+    display.classList.add("alarm");
+    statusEl.textContent = "時間になりました（停止を押すまで鳴り続けます）";
+    document.title = "⏰ 終了！ | 作業タイマー";
+    setControlsState("alarming");
+    return;
+  }
+
+  updateDisplayFromMinutesInput();
+  setControlsState("idle");
+}
+
+restoreTimerState();
+
+// --- 稼働状況 ---
+
+const WORK_START_HOUR = 9;
+const WORK_END_HOUR = 18;
+const WORK_HOURS_PER_DAY = WORK_END_HOUR - WORK_START_HOUR;
+const remainingTodayEl = document.getElementById("remaining-today");
+const remainingWeekEl = document.getElementById("remaining-week");
+const remainingMonthEl = document.getElementById("remaining-month");
+const remainingYearEl = document.getElementById("remaining-year");
+
+function isWeekday(date) {
+  const day = date.getDay();
+  return day >= 1 && day <= 5;
+}
+
+function startOfDay(date) {
+  const d = new Date(date);
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
+
+function addDays(date, days) {
+  const d = new Date(date);
+  d.setDate(d.getDate() + days);
+  return d;
+}
+
+// 指定日の残り稼働時間(ms)。平日以外は0。
+function remainingWorkMsOnDay(now) {
+  if (!isWeekday(now)) return 0;
+  const start = new Date(now);
+  start.setHours(WORK_START_HOUR, 0, 0, 0);
+  const end = new Date(now);
+  end.setHours(WORK_END_HOUR, 0, 0, 0);
+  if (now <= start) return end - start;
+  if (now >= end) return 0;
+  return end - now;
+}
+
+// from(含む)からto(含む)までの平日数 × 1日あたりの稼働時間(ms)
+function fullWorkMsBetween(from, to) {
+  if (from > to) return 0;
+  let count = 0;
+  let d = startOfDay(from);
+  const last = startOfDay(to);
+  while (d <= last) {
+    if (isWeekday(d)) count++;
+    d = addDays(d, 1);
+  }
+  return count * WORK_HOURS_PER_DAY * 60 * 60 * 1000;
+}
+
+function endOfThisWeekFriday(now) {
+  const day = now.getDay();
+  if (day === 0 || day === 6) return null; // 土日は今週の稼働日は残っていない
+  const offset = 5 - day;
+  return startOfDay(addDays(now, offset));
+}
+
+function endOfThisMonth(now) {
+  return new Date(now.getFullYear(), now.getMonth() + 1, 0);
+}
+
+function endOfThisYear(now) {
+  return new Date(now.getFullYear(), 11, 31);
+}
+
+function formatWorkDuration(ms) {
+  const totalMinutes = Math.max(0, Math.round(ms / 60000));
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  return `${hours}時間${String(minutes).padStart(2, "0")}分`;
+}
+
+function remainingWorkMsUntil(now, endDate) {
+  const todayMs = remainingWorkMsOnDay(now);
+  if (!endDate) return todayMs;
+  const tomorrow = startOfDay(addDays(now, 1));
+  if (tomorrow > endDate) return todayMs;
+  return todayMs + fullWorkMsBetween(tomorrow, endDate);
+}
+
+function updateWorkStatus() {
+  const now = new Date();
+
+  remainingTodayEl.textContent = isWeekday(now)
+    ? formatWorkDuration(remainingWorkMsOnDay(now))
+    : "本日は稼働日ではありません";
+
+  remainingWeekEl.textContent = formatWorkDuration(
+    remainingWorkMsUntil(now, endOfThisWeekFriday(now))
+  );
+  remainingMonthEl.textContent = formatWorkDuration(
+    remainingWorkMsUntil(now, endOfThisMonth(now))
+  );
+  remainingYearEl.textContent = formatWorkDuration(
+    remainingWorkMsUntil(now, endOfThisYear(now))
+  );
+}
+
+updateWorkStatus();
+setInterval(updateWorkStatus, 30000);
