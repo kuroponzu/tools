@@ -1,6 +1,7 @@
 const TOOLS = [
   { path: "/timer/", icon: "⏱️", name: "作業タイマー" },
   { path: "/ip-lookup/", icon: "🌐", name: "IPアドレス検索" },
+  { path: "/password/", icon: "🔑", name: "パスワード生成" },
 ];
 
 function applyStoredTheme() {

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>パスワード生成 | Dev Tools</title>
+    <link rel="manifest" href="/manifest.json" />
+    <meta name="theme-color" content="#3b66e0" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <main>
+      <div class="panel wide">
+        <h1 class="panel-title">パスワード生成</h1>
+
+        <div id="password-output" class="password-output">
+          <span id="password-text">-</span>
+        </div>
+        <div class="password-actions">
+          <button id="copy-btn" class="primary">コピー</button>
+          <button id="generate-btn">再生成</button>
+        </div>
+        <div id="status" class="status"></div>
+        <div id="strength" class="strength"></div>
+
+        <div class="length-row">
+          <label for="length">文字数: <span id="length-value">16</span></label>
+          <input id="length" type="range" min="4" max="64" value="16" />
+        </div>
+
+        <div class="checkbox-grid">
+          <label class="checkbox-row">
+            <input id="opt-lower" type="checkbox" checked />
+            小文字 (a-z)
+          </label>
+          <label class="checkbox-row">
+            <input id="opt-upper" type="checkbox" checked />
+            大文字 (A-Z)
+          </label>
+          <label class="checkbox-row">
+            <input id="opt-digits" type="checkbox" checked />
+            数字 (0-9)
+          </label>
+          <label class="checkbox-row">
+            <input id="opt-symbols" type="checkbox" checked />
+            記号 (!@#$% など)
+          </label>
+          <label class="checkbox-row">
+            <input id="opt-exclude-ambiguous" type="checkbox" />
+            紛らわしい文字を除外 (0 O 1 l I |)
+          </label>
+        </div>
+      </div>
+    </main>
+    <script src="/sidebar.js"></script>
+    <script src="/password/password.js"></script>
+  </body>
+</html>

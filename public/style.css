@@ -291,6 +291,78 @@ button:disabled {
   min-height: 1.2em;
 }
 
+.password-output {
+  margin-top: 1.25rem;
+  padding: 1rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+  font-size: 1.25rem;
+  letter-spacing: 0.03em;
+  word-break: break-all;
+  text-align: left;
+}
+
+.password-actions {
+  display: flex;
+  justify-content: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-top: 1rem;
+}
+
+.strength {
+  margin-top: 0.5rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  min-height: 1.2em;
+}
+
+.strength.weak {
+  color: var(--danger);
+}
+
+.strength.fair {
+  color: #e0a93b;
+}
+
+.strength.strong,
+.strength.very-strong {
+  color: #3bbd7d;
+}
+
+.length-row {
+  margin-top: 1.5rem;
+  text-align: left;
+}
+
+.length-row label {
+  display: block;
+  margin-bottom: 0.5rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.length-row input[type="range"] {
+  width: 100%;
+}
+
+.checkbox-grid {
+  margin-top: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  text-align: left;
+}
+
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+}
+
 @media (max-width: 640px) {
   body {
     flex-direction: column;
