@@ -21,11 +21,13 @@
           <button data-minutes="50">50分</button>
           <button data-minutes="60">60分</button>
         </div>
-        <div class="minutes-input">
-          <label for="minutes">分数:</label>
-          <input id="minutes" type="number" min="1" max="600" value="60" />
+        <div
+          id="display"
+          class="timer-display"
+          title="クリックして編集"
+        >
+          60:00
         </div>
-        <div id="display" class="timer-display">60:00</div>
         <div class="controls">
           <button id="start" class="primary">開始</button>
           <button id="pause" disabled>一時停止</button>

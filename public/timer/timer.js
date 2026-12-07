@@ -1,4 +1,3 @@
-const minutesInput = document.getElementById("minutes");
 const display = document.getElementById("display");
 const statusEl = document.getElementById("status");
 const startBtn = document.getElementById("start");
@@ -11,8 +10,14 @@ let remainingMs = null;
 let intervalId = null;
 let alarmIntervalId = null;
 let audioCtx = null;
+let currentState = "idle";
+let editing = false;
 
 const STORAGE_KEY = "work-timer-state";
+const IDLE_SECONDS_KEY = "work-timer-idle-seconds";
+const MAX_SECONDS = 600 * 60;
+
+let idleSeconds = Number(localStorage.getItem(IDLE_SECONDS_KEY)) || 60 * 60;
 
 function saveTimerState(state) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -38,9 +43,83 @@ function formatTime(totalSeconds) {
   return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
-function updateDisplayFromMinutesInput() {
-  const minutes = Number(minutesInput.value) || 0;
-  display.textContent = formatTime(minutes * 60);
+function renderIdleDisplay() {
+  display.textContent = formatTime(idleSeconds);
+}
+
+function setIdleSeconds(seconds) {
+  idleSeconds = seconds;
+  localStorage.setItem(IDLE_SECONDS_KEY, String(idleSeconds));
+  renderIdleDisplay();
+}
+
+// "25" (分のみ) または "5:30" (分:秒) を解釈し、合計秒数を返す。不正なら null。
+function parseTimeInput(text) {
+  const trimmed = text.trim();
+  if (!trimmed) return null;
+
+  let totalSeconds;
+  if (trimmed.includes(":")) {
+    const parts = trimmed.split(":");
+    if (parts.length !== 2) return null;
+    const m = Number(parts[0]);
+    const s = Number(parts[1]);
+    if (!Number.isInteger(m) || !Number.isInteger(s) || m < 0 || s < 0 || s > 59) {
+      return null;
+    }
+    totalSeconds = m * 60 + s;
+  } else {
+    const m = Number(trimmed);
+    if (!Number.isFinite(m) || m < 0) return null;
+    totalSeconds = Math.round(m * 60);
+  }
+
+  if (totalSeconds <= 0 || totalSeconds > MAX_SECONDS) return null;
+  return totalSeconds;
+}
+
+function startEditingDisplay() {
+  if (currentState !== "idle" || editing) return;
+  editing = true;
+  let committed = false;
+
+  const input = document.createElement("input");
+  input.type = "text";
+  input.inputMode = "numeric";
+  input.className = "timer-display timer-display-input";
+  input.value = formatTime(idleSeconds);
+  display.replaceWith(input);
+  input.focus();
+  input.select();
+
+  function commit(revert) {
+    if (committed) return;
+    committed = true;
+    if (!revert) {
+      const parsed = parseTimeInput(input.value);
+      if (parsed !== null) {
+        setIdleSeconds(parsed);
+        statusEl.textContent = "";
+      } else {
+        statusEl.textContent =
+          "時間の形式が正しくありません（例: 25 や 5:30 のように入力してください）";
+      }
+    }
+    input.replaceWith(display);
+    renderIdleDisplay();
+    editing = false;
+  }
+
+  input.addEventListener("blur", () => commit(false));
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      input.blur();
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      commit(true);
+    }
+  });
 }
 
 function ensureAudioContext() {
@@ -94,6 +173,9 @@ function notify() {
 }
 
 function setControlsState(state) {
+  currentState = state;
+  display.classList.toggle("editable", state === "idle");
+
   if (state === "idle") {
     startBtn.disabled = false;
     startBtn.textContent = "開始";
@@ -101,27 +183,23 @@ function setControlsState(state) {
     pauseBtn.textContent = "一時停止";
     resetBtn.disabled = true;
     resetBtn.textContent = "リセット";
-    minutesInput.disabled = false;
   } else if (state === "running") {
     startBtn.disabled = true;
     pauseBtn.disabled = false;
     pauseBtn.textContent = "一時停止";
     resetBtn.disabled = false;
     resetBtn.textContent = "リセット";
-    minutesInput.disabled = true;
   } else if (state === "paused") {
     startBtn.disabled = false;
     startBtn.textContent = "再開";
     pauseBtn.disabled = true;
     resetBtn.disabled = false;
     resetBtn.textContent = "リセット";
-    minutesInput.disabled = true;
   } else if (state === "alarming") {
     startBtn.disabled = true;
     pauseBtn.disabled = true;
     resetBtn.disabled = false;
     resetBtn.textContent = "停止";
-    minutesInput.disabled = true;
   }
 }
 
@@ -155,12 +233,11 @@ function start() {
   statusEl.textContent = "";
 
   if (remainingMs == null) {
-    const minutes = Number(minutesInput.value);
-    if (!minutes || minutes <= 0) {
-      statusEl.textContent = "1分以上の値を指定してください";
+    if (!idleSeconds || idleSeconds <= 0) {
+      statusEl.textContent = "1秒以上の値を指定してください";
       return;
     }
-    remainingMs = minutes * 60 * 1000;
+    remainingMs = idleSeconds * 1000;
   }
 
   endTime = Date.now() + remainingMs;
@@ -197,7 +274,7 @@ function reset() {
   display.classList.remove("alarm");
   statusEl.textContent = "";
   document.title = "作業タイマー | Dev Tools";
-  updateDisplayFromMinutesInput();
+  renderIdleDisplay();
   setControlsState("idle");
   clearTimerState();
 }
@@ -205,11 +282,11 @@ function reset() {
 startBtn.addEventListener("click", start);
 pauseBtn.addEventListener("click", pause);
 resetBtn.addEventListener("click", reset);
-minutesInput.addEventListener("input", updateDisplayFromMinutesInput);
+display.addEventListener("click", startEditingDisplay);
 presetButtons.forEach((btn) => {
   btn.addEventListener("click", () => {
-    minutesInput.value = btn.dataset.minutes;
-    updateDisplayFromMinutesInput();
+    if (currentState !== "idle") return;
+    setIdleSeconds(Number(btn.dataset.minutes) * 60);
   });
 });
 
@@ -255,7 +332,7 @@ function restoreTimerState() {
     return;
   }
 
-  updateDisplayFromMinutesInput();
+  renderIdleDisplay();
   setControlsState("idle");
 }
 

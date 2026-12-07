@@ -223,20 +223,35 @@ main {
   color: var(--danger);
 }
 
+.timer-display.editable {
+  cursor: pointer;
+  border-radius: 8px;
+}
+
+.timer-display.editable:hover {
+  background: var(--bg);
+}
+
+.timer-display-input {
+  display: block;
+  width: 100%;
+  background: transparent;
+  border: none;
+  color: inherit;
+  text-align: center;
+  padding: 0;
+}
+
+.timer-display-input:focus {
+  outline: none;
+}
+
 .controls {
   display: flex;
   justify-content: center;
   gap: 0.75rem;
   flex-wrap: wrap;
   margin-top: 1.5rem;
-}
-
-.minutes-input {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  margin-bottom: 0.5rem;
 }
 
 input[type="number"] {
